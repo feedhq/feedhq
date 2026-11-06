@@ -2,7 +2,7 @@ import json
 from unittest.mock import patch
 
 from django.core import mail
-from django.core.urlresolvers import reverse
+from django.urls import reverse
 from feedhq.profiles.models import User
 
 from . import responses, WebTest
@@ -35,9 +35,9 @@ class ProfilesTest(WebTest):
         for key, value in data.items():
             form[key] = value
         response = form.submit()
-        self.assertFormError(response, 'form', 'current_password',
+        self.assertFormError(response.context['form'], 'current_password',
                              'Incorrect password')
-        self.assertFormError(response, 'form', 'new_password2',
+        self.assertFormError(response.context['form'], 'new_password2',
                              "The two passwords didn't match")
 
         form['current_password'] = 'pass'
@@ -51,7 +51,7 @@ class ProfilesTest(WebTest):
         response = self.app.get(url, user='test')
         self.assertContains(response, 'Edit your profile')
         self.assertContains(response,
-                            '<option value="UTC" selected="selected">')
+                            '<option value="UTC" selected>')
         form = response.forms['profile']
         data = {
             'username': 'test',
@@ -62,7 +62,7 @@ class ProfilesTest(WebTest):
         form['timezone'].force_value('Foo/Bar')
         response = form.submit()
         self.assertFormError(
-            response, 'form', 'timezone', (
+            response.context['form'], 'timezone', (
                 'Select a valid choice. Foo/Bar is not one of the '
                 'available choices.'),
         )
@@ -74,7 +74,7 @@ class ProfilesTest(WebTest):
         form['entries_per_page'].force_value(12)
         response = form.submit()
         self.assertFormError(
-            response, 'form', 'entries_per_page', (
+            response.context['form'], 'entries_per_page', (
                 'Select a valid choice. 12 is not one of the '
                 'available choices.'),
         )
@@ -87,7 +87,7 @@ class ProfilesTest(WebTest):
 
         form['username'] = 'foobar'
         response = form.submit()
-        self.assertFormError(response, 'form', 'username',
+        self.assertFormError(response.context['form'], 'username',
                              'This username is already taken.')
 
         new.username = 'lol'
@@ -246,7 +246,7 @@ class ProfilesTest(WebTest):
         self.assertContains(response, 'check your email')
 
         body = mail.outbox[0].body
-        url = body.split('localhost:80')[1].split('\n')[0]
+        url = next(line for line in body.split('\n') if line.startswith('http'))
 
         response = self.app.get(url[:-5] + '/')
         self.assertEqual(response.status_code, 302)

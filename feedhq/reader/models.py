@@ -4,7 +4,7 @@ from django.core.cache import cache
 from django.db import models
 from django.utils import timezone
 from django.utils.crypto import get_random_string
-from django.utils.translation import ugettext_lazy as _
+from django.utils.translation import gettext_lazy as _
 
 
 POST_TOKEN_DURATION = 60 * 30  # 30 minutes

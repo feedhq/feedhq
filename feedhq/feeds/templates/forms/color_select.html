@@ -1,0 +1,41 @@
+{% load sekizai_tags static %}
+{% include "django/forms/widgets/select.html" %}
+
+{% addtoblock "js" %}
+<script type="text/javascript">
+	(function() {
+		var select = document.getElementById('{{ widget.attrs.id }}');
+		if (!select) {
+			return;
+		}
+
+		var colors = document.createElement('div');
+		colors.className = 'colors';
+		Array.from(select.options).forEach(function(option) {
+			var color = document.createElement('div');
+			color.className = 'color tultip ' + option.value;
+			color.title = option.text;
+			color.setAttribute('value', option.value);
+			if (option.value === select.value) {
+				color.classList.add('selected');
+			}
+			FeedHQ.tooltip(color);
+			colors.appendChild(color);
+		});
+		select.style.display = 'none';
+		select.insertAdjacentElement('afterend', colors);
+
+		colors.addEventListener('click', function(event) {
+			var color = event.target.closest('.color');
+			if (!color || color.classList.contains('selected')) {
+				return;
+			}
+			colors.querySelectorAll('.color.selected').forEach(function(el) {
+				el.classList.remove('selected');
+			});
+			color.classList.add('selected');
+			select.value = color.getAttribute('value');
+		});
+	})();
+</script>
+{% endaddtoblock %}

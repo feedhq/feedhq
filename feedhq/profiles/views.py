@@ -6,11 +6,11 @@ from django.contrib import messages
 from django.contrib.sites.requests import RequestSite
 from django.core import signing
 from django.core.mail import send_mail
-from django.core.urlresolvers import reverse, reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.forms import Form
 from django.shortcuts import redirect
 from django.template import loader
-from django.utils.translation import ugettext as _
+from django.utils.translation import gettext as _
 from django.views import generic
 
 from password_reset import views

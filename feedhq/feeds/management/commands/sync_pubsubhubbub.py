@@ -3,7 +3,8 @@ import os
 import structlog
 from django.conf import settings
 from django_push.subscriber.models import Subscription, SubscriptionError
-from raven import Client
+import sentry_sdk
+from requests import RequestException
 
 from . import SentryCommand
 
@@ -26,11 +27,10 @@ class Command(SentryCommand):
             for subscription in extra:
                 try:
                     subscription.unsubscribe()
-                except SubscriptionError as e:
+                except (SubscriptionError, RequestException) as e:
                     logger.info("unsubscribe error",
                                 subscription=subscription.pk, exc_info=e)
                 except Exception:
                     if settings.DEBUG or 'SENTRY_DSN' not in os.environ:
                         raise
-                    client = Client()
-                    client.captureException()
+                    sentry_sdk.capture_exception()

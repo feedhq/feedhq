@@ -1,7 +1,7 @@
 import os
 
-from raven import Client
-from rq import Connection, Queue, Worker
+import sentry_sdk
+from rq import Queue, Worker
 from structlog import get_logger
 
 from . import SentryCommand
@@ -22,11 +22,10 @@ def sentry_handler(job, *exc_info):
     if 'SENTRY_DSN' not in os.environ:
         # Don't escalate to other handlers
         return False
-    client = Client()
-    client.captureException(
-        exc_info=exc_info,
-        extra=extra,
-    )
+    with sentry_sdk.configure_scope() as scope:
+        for key, value in extra.items():
+            scope.set_extra(key, value)
+        sentry_sdk.capture_exception()
     return False
 
 
@@ -41,7 +40,8 @@ class Command(SentryCommand):
 
     def handle_sentry(self, *args, **options):
         conn = get_redis_connection()
-        with Connection(conn):
-            queues = map(Queue, options['queues'])
-            worker = Worker(queues, exception_handlers=[sentry_handler])
-            worker.work(burst=options['burst'])
+        queues = [Queue(name, connection=conn)
+                  for name in options['queues']]
+        worker = Worker(queues, connection=conn,
+                        exception_handlers=[sentry_handler])
+        worker.work(burst=options['burst'])

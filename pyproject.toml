@@ -1,0 +1,68 @@
+[project]
+name = "feedhq"
+version = "0.2"
+description = "FeedHQ is a web-based feed reader"
+authors = [{ name = "Bruno Renie", email = "bruno@renie.fr" }]
+license = { text = "BSD" }
+requires-python = ">=3.12"
+dependencies = [
+    # entry sanitization
+    "bleach[css]~=6.4",
+    "defusedxml",
+    "feedparser>=6,<7",
+    "html5lib",
+    "lxml",
+    "python-magic",
+    # core
+    "Django>=5.2,<5.3",
+    "dj-database-url",
+    "djangorestframework>=3.15,<4",
+    "djangorestframework-xml",
+    "envdir",
+    "gunicorn",
+    "django-model-utils<5",
+    "django-password-reset",
+    "django-push",
+    "django-ratelimit-backend",
+    "django-redis<6",
+    "django-rq-dashboard",
+    "django-sekizai",
+    # background work
+    "rache",
+    "redis",
+    "hiredis",
+    "rq",
+    # storage / search
+    # Cells are the entry store; the ES client library is kept for its
+    # exception types and for the one-shot ES-to-cells migration.
+    "elasticsearch<2",
+    "grpcio",
+    "psycopg2-binary",
+    # misc
+    "logging_tree",
+    "more-itertools",
+    "opml",
+    "Pillow",
+    "python-dateutil<3",
+    "pytz",
+    "requests",
+    "requests-oauthlib",
+    "sentry-sdk",
+    "structlog",
+    "URLObject",
+]
+
+[dependency-groups]
+dev = [
+    "django-webtest",
+    "factory-boy",
+    # regenerate feedhq/cellclient/cell_pb2*.py from cells/proto/cell.proto
+    "grpcio-tools",
+]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["feedhq*"]

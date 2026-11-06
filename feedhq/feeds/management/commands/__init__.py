@@ -1,8 +1,8 @@
 import os
 
+import sentry_sdk
 from django.conf import settings
 from django.core.management.base import BaseCommand
-from raven import Client
 
 
 class SentryCommand(BaseCommand):
@@ -12,5 +12,4 @@ class SentryCommand(BaseCommand):
         except Exception:
             if settings.DEBUG or 'SENTRY_DSN' not in os.environ:
                 raise
-            client = Client()
-            client.captureException()
+            sentry_sdk.capture_exception()

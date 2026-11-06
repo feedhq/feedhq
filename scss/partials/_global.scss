@@ -892,6 +892,12 @@ pre code {
 				position: absolute;
 				top: 5px;
 				left: 5px;
+				opacity: 0;
+				transition: opacity .4s;
+
+				&.visible {
+					opacity: 1;
+				}
 
 				a {
 					display: inline-block;

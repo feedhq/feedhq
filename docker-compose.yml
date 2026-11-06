@@ -1,0 +1,103 @@
+# Development stack: `docker compose up` starts everything.
+#
+# web and worker share one image (root Dockerfile): web runs gunicorn,
+# the worker runs RQ. The cell image is published by CI to ghcr.io and
+# can be built locally with `docker compose build cell`.
+#
+# SECRET_KEY, ALLOWED_HOSTS and FROM_EMAIL come from the environment,
+# with dev-only fallbacks.
+
+x-app-env: &app-env
+  DJANGO_SETTINGS_MODULE: feedhq.settings
+  SECRET_KEY: ${SECRET_KEY:-dev-insecure-secret-key}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost 127.0.0.1}
+  FROM_EMAIL: ${FROM_EMAIL:-noreply@localhost}
+  DATABASE_URL: postgres://feedhq:pw@db:5432/feedhq
+  REDIS_URL: redis://redis:6379/0
+  CELLS: cell:50051
+  MEDIA_ROOT: /app/media
+  STATIC_ROOT: /app/static
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: feedhq
+      POSTGRES_PASSWORD: pw
+      POSTGRES_DB: feedhq
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U feedhq -d feedhq"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--save", ""]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  cell:
+    image: ghcr.io/brutasse/feedhq-cell:latest
+    build: ./cells
+    command: ["--listen", "0.0.0.0:50051", "--data", "/data", "--node-id", "0"]
+    volumes:
+      - celldata:/data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/cell", "--data", "/data", "--check"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    image: feedhq
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      cell:
+        condition: service_healthy
+    environment: *app-env
+    ports:
+      - "8000:8000"
+    volumes:
+      - media:/app/media
+      - static:/app/static
+    healthcheck:
+      # /health/ checks the app, Redis and PostgreSQL.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  worker:
+    build: .
+    image: feedhq
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      cell:
+        condition: service_healthy
+    environment: *app-env
+    command: ["python", "manage.py", "rqworker", "default", "high", "low", "store", "favicons"]
+    volumes:
+      - media:/app/media
+
+volumes:
+  pgdata:
+  redisdata:
+  celldata:
+  media:
+  static:

@@ -31,7 +31,7 @@ def is_feed(parsed):
 def epoch_to_utc(value):
     """Converts epoch (in seconds) values to a timezone-aware datetime."""
     return timezone.make_aware(
-        datetime.datetime.fromtimestamp(value), timezone.utc)
+        datetime.datetime.fromtimestamp(value), datetime.timezone.utc)
 
 
 class JobNotFound(Exception):

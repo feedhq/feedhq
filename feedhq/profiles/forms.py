@@ -1,16 +1,16 @@
 import json
 
-import floppyforms.__future__ as forms
 import requests
 
+from django import forms
 from django.conf import settings
-from django.core.urlresolvers import reverse
+from django.urls import reverse
 from django.db import transaction
 from django.shortcuts import redirect
-from django.utils.translation import ugettext_lazy as _
+from django.utils.translation import gettext_lazy as _
 from ratelimitbackend.forms import AuthenticationForm
 from requests_oauthlib import OAuth1
-from six.moves.urllib import parse as urlparse
+from urllib import parse as urlparse
 
 from .models import User
 from .. import es

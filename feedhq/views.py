@@ -4,7 +4,8 @@ import json
 from collections import defaultdict
 
 from django.conf import settings
-from django.contrib.auth.views import logout as do_logout
+from django.contrib.auth import logout as auth_logout
+from django.contrib.auth.views import LogoutView
 from django.core.exceptions import PermissionDenied
 from django.http import (HttpResponse, HttpResponseNotAllowed,
                          HttpResponsePermanentRedirect)
@@ -45,10 +46,13 @@ def touch_icon(request):
         '{0}feeds/img/touch-icon-114.png'.format(settings.STATIC_URL))
 
 
-def logout(request):
-    if request.method != 'POST':
+class Logout(LogoutView):
+    def get(self, request, *args, **kwargs):
         return HttpResponseNotAllowed(["POST"], "Logout via POST only")
-    return do_logout(request)
+
+    def post(self, request, *args, **kwargs):
+        auth_logout(request)
+        return self.render_to_response(self.get_context_data())
 
 
 def health(request):

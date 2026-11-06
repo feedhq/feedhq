@@ -314,7 +314,7 @@ Environment variables for development are set in the ``envdir`` directory. For
 tests, they are located in the ``tests/envdir`` directory.
 
 When working on frontend assets (SCSS or js files), `watchman`_ can be used to
-automatically run compass and uglify on file changes. Install `watchman`_,
+automatically run compass and terser on file changes. Install `watchman`_,
 `Compass`_ (``gem install bundle && bundle install``) and `npm`_ (part of
 nodejs) to get started. Then run::
 

@@ -1,5 +1,5 @@
 {% extends "feeds/entries_list.html" %}
-{% load staticfiles sekizai_tags %}
+{% load static sekizai_tags %}
 
 {% block title %}{{ object.sanitized_title|safe }}{% endblock %}
 
@@ -26,7 +26,7 @@
 					</form>
 				{% endif %}
 				{% if user.read_later == "wallabag" %}
-					<a class="tultip" title="{% trans "Add to Wallabag" %}" href="{{ user.wallabag_url }}?action=add&url={{ object.base64_url }}&autoclose=true" target="_blank" data-mousetrap="i">
+					<a class="tultip" title="{% trans "Add to Wallabag" %}" href="{{ user.wallabag_url }}?action=add&url={{ object.base64_url }}&autoclose=true" target="_blank" rel="noopener" data-mousetrap="i">
 						<i class="icon-book"></i>
 						<span class="legend">{% trans "Add to Wallabag" %}</span>
 					</a>
@@ -59,10 +59,10 @@
 					<a class="tultip" data-mousetrap="e" title="{% trans "Email" %}" href="mailto:?subject={{ object.title }}&body={{ object.link }}"><i class="icon-envelope-alt"></i><span class="legend">{% trans "Email" %}</span></a>
 				{% endif %}
 				{% if user.sharing_twitter %}
-					<a target="_blank" class="tultip" data-mousetrap="t" title="{% trans "Tweet" %}" href="https://twitter.com/home?status={{ object.tweet|urlencode }}"><i class="icon-twitter"></i><span class="legend">{% trans "Tweet" %}</span></a>
+					<a target="_blank" rel="noopener" class="tultip" data-mousetrap="t" title="{% trans "Tweet" %}" href="https://twitter.com/home?status={{ object.tweet|urlencode }}"><i class="icon-twitter"></i><span class="legend">{% trans "Tweet" %}</span></a>
 				{% endif %}
 				{% if user.sharing_gplus %}
-					<a target="_blank" class="tultip" data-mousetrap="+" title="{% trans "Share on Google+" %}" href="https://plus.google.com/share?url={{ object.link }}"><i class="icon-google-plus"></i><span class="legend">{% trans "Share on Google+" %}</span></a>
+					<a target="_blank" rel="noopener" class="tultip" data-mousetrap="+" title="{% trans "Share on Google+" %}" href="https://plus.google.com/share?url={{ object.link }}"><i class="icon-google-plus"></i><span class="legend">{% trans "Share on Google+" %}</span></a>
 				{% endif %}
 			</div>
 		</div>

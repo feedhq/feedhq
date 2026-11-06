@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.core.cache import cache
 from django.core.management import call_command
-from django.core.urlresolvers import reverse
+from django.urls import reverse
 from django.test import Client
 from django.utils import timezone
 from feedhq import es
@@ -13,7 +13,7 @@ from feedhq.feeds.models import Entry, Feed, UniqueFeed
 from feedhq.reader.models import AuthToken
 from feedhq.reader.views import GoogleReaderXMLRenderer, item_id
 from feedhq.utils import get_redis_connection
-from six.moves.urllib.parse import urlencode
+from urllib.parse import urlencode
 
 from . import data_file, responses, TestCase
 from .factories import CategoryFactory, EntryFactory, FeedFactory, UserFactory
@@ -1318,7 +1318,7 @@ class ReaderApiTest(ApiTest):
                             status_code=400)
 
         redis = get_redis_connection()
-        redis.set('lock:opml_import:{0}'.format(user.pk), True)
+        redis.set('lock:opml_import:{0}'.format(user.pk), user.pk)
         with open(data_file('sample.opml'), 'rb') as f:
             response = self.client.post(
                 url, f.read(), content_type='application/xml',

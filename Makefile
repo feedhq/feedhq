@@ -1,8 +1,8 @@
-JSHINT=node_modules/.bin/jshint
-JSHINTFLAGS=
+ESLINT=node_modules/.bin/eslint
+ESLINTFLAGS=
 
-UGLIFY=node_modules/.bin/uglifyjs
-UGLIFYFLAGS=
+TERSER=node_modules/.bin/terser
+TERSERFLAGS=
 
 proj = feedhq
 django = python $(CURDIR)/manage.py
@@ -36,30 +36,26 @@ coverage:
 scss_files = $(shell find scss -name '*.scss')
 
 # CSS target
-css = "feedhq/core/static/core/css/screen.css"
+css = feedhq/core/static/core/css/screen.css
 
-# Internal files that we want to jshint
+# Internal files that we want to lint
 core_js_files = $(shell find js -name '*.js' | grep -v '\.min\.js')
 
 # JS target (concat+minify)
-bundle = "feedhq/core/static/core/js/bundle.min.js"
+bundle = feedhq/core/static/core/js/bundle.min.js
 
 # JS source files
 js_files = $(shell find vendor js -name '*.js')
 
-jshint: $(core_js_files)
-	$(JSHINT) $(JSHINTFLAGS) $(core_js_files)
+lint: $(core_js_files)
+	$(ESLINT) $(ESLINTFLAGS) $(core_js_files)
 
 watch:
 	watchman watch $(shell pwd)
 	watchman -- trigger $(shell pwd) remake -X $(bundle) -I *.js -I *.scss -- make assets
 
 $(bundle): $(js_files)
-	@$(UGLIFY) $(UGLIFYFLAGS) \
-		vendor/fastclick.js \
-		vendor/jquery.min.js \
-		vendor/bootstrap-tooltip.js \
-		vendor/bootstrap-modal.js \
+	@$(TERSER) $(TERSERFLAGS) \
 		vendor/mousetrap.min.js \
 		vendor/highlight.min.js \
 		js/feedhq.js \
@@ -71,7 +67,7 @@ $(css): $(scss_files)
 npm:
 	@npm install
 
-assets: npm jshint $(bundle) $(css)
+assets: npm lint $(bundle) $(css)
 
 .PHONY: \
-	test run makemessages compilemessages txpush txpull coverage jshint npm
+	test run makemessages compilemessages txpush txpull coverage lint npm
