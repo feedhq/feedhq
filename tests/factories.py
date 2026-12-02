@@ -3,9 +3,10 @@ import datetime
 import random
 
 from django.utils import timezone
-from django.utils.text import force_text, slugify
-from factory import (DjangoModelFactory as Factory, lazy_attribute,
-                     Sequence, SubFactory)
+from django.utils.encoding import force_str
+from django.utils.text import slugify
+from factory import lazy_attribute, Sequence, SubFactory
+from factory.django import DjangoModelFactory as Factory
 from feedhq.feeds.models import Category, Entry, Feed
 from feedhq.profiles.models import User
 
@@ -19,15 +20,12 @@ class UserFactory(Factory):
 
     @lazy_attribute
     def email(self):
-        return u"{0}@example.com".format(slugify(force_text(self.username)))
+        return u"{0}@example.com".format(slugify(force_str(self.username)))
 
     @classmethod
-    def _prepare(cls, create, **kwargs):
+    def _create(cls, model_class, *args, **kwargs):
         kwargs.setdefault('is_active', True)
-        if create:
-            return User.objects.create_user(**kwargs)
-        else:
-            return super()._prepare(create, **kwargs)
+        return model_class.objects.create_user(*args, **kwargs)
 
 
 class CategoryFactory(Factory):

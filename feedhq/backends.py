@@ -7,7 +7,7 @@ from .utils import is_email
 
 
 class CaseInsensitiveModelBackend(ModelBackend):
-    def authenticate(self, username, password, request):
+    def authenticate(self, request, username=None, password=None, **kwargs):
         try:
             user = User.objects.get(username__iexact=username)
         except User.DoesNotExist:
@@ -19,14 +19,14 @@ class CaseInsensitiveModelBackend(ModelBackend):
 
 class RateLimitMultiBackend(RateLimitMixin, CaseInsensitiveModelBackend):
     """A backend that allows login via username or email, rate-limited."""
-    def authenticate(self, username=None, password=None, request=None):
+    def authenticate(self, request, username=None, password=None, **kwargs):
         if is_email(username):
             try:
                 username = User.objects.get(email__iexact=username).username
             except User.DoesNotExist:
                 pass
         return super().authenticate(
+            request=request,
             username=username,
             password=password,
-            request=request,
         )

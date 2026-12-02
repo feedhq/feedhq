@@ -2,19 +2,18 @@ import contextlib
 import json
 import os
 
-import feedparser
-import floppyforms.__future__ as forms
+import feedparser.http
 import opml
 import requests
-import six
 
+from django import forms
 from django.core.cache import cache
 from django.core.validators import URLValidator, validate_ipv46_address
 from django.db import transaction
 from django.forms.formsets import formset_factory
-from django.utils.translation import ugettext_lazy as _
+from django.utils.translation import gettext_lazy as _
 from lxml.etree import XMLSyntaxError
-from raven import Client
+import sentry_sdk
 from urlobject import URLObject
 
 from .models import Category, Feed
@@ -130,16 +129,15 @@ class FeedForm(UserFormMixin, forms.ModelForm):
         with user_lock("feed_check", self.user.pk, timeout=30):
             headers = {
                 'User-Agent': USER_AGENT % 'checking feed',
-                'Accept': feedparser.ACCEPT_HEADER,
+                'Accept': feedparser.http.ACCEPT_HEADER,
             }
             try:
-                response = requests.get(six.text_type(url.without_auth()),
+                response = requests.get(str(url.without_auth()),
                                         headers=headers, timeout=10,
                                         auth=auth)
             except Exception:
                 if 'SENTRY_DSN' in os.environ:
-                    client = Client()
-                    client.captureException()
+                    sentry_sdk.capture_exception()
                 raise forms.ValidationError(_("Error fetching the feed."))
             if response.status_code != 200:
                 raise forms.ValidationError(_(

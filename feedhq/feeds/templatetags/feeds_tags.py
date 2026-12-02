@@ -5,6 +5,18 @@ register = template.Library()
 
 
 @register.filter
+def add(value, arg):
+    """
+    Add the arg to the value (for forcing the value of
+    a select box without having a real blank choice).
+    """
+    try:
+        return int(value) + int(arg)
+    except (TypeError, ValueError):
+        return u'%s%s' % (value, arg)
+
+
+@register.filter
 def smart_date(value):
     now = timezone.localtime(timezone.now(), value.tzinfo)
     if value.year == now.year:

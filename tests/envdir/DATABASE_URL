@@ -1,1 +1,1 @@
-postgres://postgres:@localhost:5432/feedhq
+postgres://feedhq:pw@127.0.0.1:5432/feedhq

@@ -2,7 +2,7 @@
 import logging.config
 
 from django.conf import settings
-from django.conf.urls import include, url
+from django.urls import include, re_path
 from django.conf.urls.static import static
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from ratelimitbackend import admin
@@ -19,20 +19,20 @@ from .profiles.forms import AuthForm  # noqa
 admin.autodiscover()
 
 urlpatterns = [
-    url(r'^admin/rq/', include('django_rq_dashboard.urls')),
-    url(r'^admin/', admin.site.urls),
-    url(r'^subscriber/', include('django_push.subscriber.urls')),
-    url(r'^health/$', views.health, name='health'),
-    url(r'^robots.txt$', views.robots),
-    url(r'^humans.txt$', views.humans),
-    url(r'^favicon.ico$', views.favicon),
-    url(r'^apple-touch-icon-precomposed.png$', views.touch_icon),
-    url(r'^apple-touch-icon.png$', views.touch_icon),
-    url(r'^', include(('feedhq.reader.urls', 'reader'), namespace='reader')),
-    url(r'^accounts/', include('feedhq.profiles.urls')),
-    url(r'^', include(('feedhq.feeds.urls', 'feeds'), namespace='feeds')),
-    url(r'^login/$', login, {'authentication_form': AuthForm}, name='login'),
-    url(r'^logout/$', views.logout, name='logout'),
+    re_path(r'^admin/rq/', include('django_rq_dashboard.urls')),
+    re_path(r'^admin/', admin.site.urls),
+    re_path(r'^subscriber/', include('django_push.subscriber.urls')),
+    re_path(r'^health/$', views.health, name='health'),
+    re_path(r'^robots.txt$', views.robots),
+    re_path(r'^humans.txt$', views.humans),
+    re_path(r'^favicon.ico$', views.favicon),
+    re_path(r'^apple-touch-icon-precomposed.png$', views.touch_icon),
+    re_path(r'^apple-touch-icon.png$', views.touch_icon),
+    re_path(r'^', include(('feedhq.reader.urls', 'reader'), namespace='reader')),
+    re_path(r'^accounts/', include('feedhq.profiles.urls')),
+    re_path(r'^', include(('feedhq.feeds.urls', 'feeds'), namespace='feeds')),
+    re_path(r'^login/$', login, {'authentication_form': AuthForm}, name='login'),
+    re_path(r'^logout/$', views.Logout.as_view(), name='logout'),
 ]
 
 urlpatterns += staticfiles_urlpatterns()

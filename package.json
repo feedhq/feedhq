@@ -6,7 +6,9 @@
     "url": "https://github.com/feedhq/feedhq.git"
   },
   "devDependencies": {
-    "jshint": "^2.5.0",
-    "uglify-js": "^2.4.13"
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "terser": "^5.51.2"
   }
 }

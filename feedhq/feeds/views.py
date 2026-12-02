@@ -7,14 +7,16 @@ import structlog
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, InvalidPage, Paginator
-from django.core.urlresolvers import reverse, reverse_lazy
+from django.forms import Form
+from django.urls import reverse, reverse_lazy
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template import loader
 from django.template.defaultfilters import slugify
 from django.utils.html import format_html
-from django.utils.translation import ugettext as _, ungettext
+from django.utils.translation import gettext as _, ngettext
 from django.views import generic
+from django.views.generic.edit import FormMixin
 from elasticsearch.exceptions import ConflictError, RequestError
 
 from .forms import (ActionForm, CategoryForm, FeedForm, OPMLImportForm,
@@ -148,7 +150,7 @@ def entries_list(request, page=1, mode=None, category=None, feed=None,
                         'pks': json.dumps(pks, separators=(',', ':'))}),
                     'action': request.get_full_path(),
                 }, request=request)
-                message = ungettext(
+                message = ngettext(
                     '1 entry has been marked as read.',
                     '%(value)s entries have been marked as read.',
                     len(pks)) % {'value': len(pks)}
@@ -160,7 +162,7 @@ def entries_list(request, page=1, mode=None, category=None, feed=None,
             if form.is_valid():
                 count = form.save()
                 messages.success(
-                    request, ungettext(
+                    request, ngettext(
                         '1 entry has been marked as unread.',
                         '%(value)s entries have been marked as unread.',
                         count) % {'value': count})
@@ -248,7 +250,7 @@ def entries_list(request, page=1, mode=None, category=None, feed=None,
     ):
         context['noob'] = True
 
-    if request.is_ajax():
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
         template_name = context['entries_template']
     else:
         template_name = 'feeds/entries_list.html'
@@ -303,21 +305,22 @@ edit_category = login_required(EditCategory.as_view())
 
 
 class DeleteCategory(CategoryMixin, generic.DeleteView):
+    form_class = Form
     success_url = reverse_lazy('feeds:manage')
 
+    def get_form_kwargs(self):
+        return FormMixin.get_form_kwargs(self)
+
     @transaction.atomic
-    def delete(self, request, *args, **kwargs):
-        self.object = self.get_object()
+    def form_valid(self, form):
         pk = self.object.pk
         name = self.object.name
-        self.object.delete()
-        request.user.delete_category_entries(pk)
+        self.request.user.delete_category_entries(pk)
         messages.success(
             self.request,
             _('%(category)s has been successfully deleted') % {
                 'category': name})
-        success_url = self.get_success_url()
-        return redirect(success_url)
+        return super().form_valid(form)
 
     def get_context_data(self, **kwargs):
         entry_count = es.client.count(
@@ -386,6 +389,11 @@ edit_feed = login_required(EditFeed.as_view())
 
 
 class DeleteFeed(FeedMixin, generic.DeleteView):
+    form_class = Form
+
+    def get_form_kwargs(self):
+        return FormMixin.get_form_kwargs(self)
+
     def get_context_data(self, **kwargs):
         entry_count = es.client.count(
             index=es.user_alias(self.request.user.pk),
@@ -402,18 +410,15 @@ class DeleteFeed(FeedMixin, generic.DeleteView):
         return super().get_context_data(**kwargs)
 
     @transaction.atomic
-    def delete(self, request, *args, **kwargs):
-        self.object = self.get_object()
+    def form_valid(self, form):
         pk = self.object.pk
         name = self.object.name
-        self.object.delete()
-        request.user.delete_feed_entries(pk)
+        self.request.user.delete_feed_entries(pk)
         messages.success(
-            request,
+            self.request,
             _('%(feed)s has been successfully deleted') % {
                 'feed': name})
-        success_url = self.get_success_url()
-        return redirect(success_url)
+        return super().form_valid(form)
 
 
 delete_feed = login_required(DeleteFeed.as_view())
@@ -619,7 +624,7 @@ def import_feeds(request):
             except ValidationError:
                 logger.info("prevented duplicate import", request=request)
             else:
-                message = " ".join([ungettext(
+                message = " ".join([ngettext(
                     u'%s feed has been imported.',
                     u'%s feeds have been imported.',
                     imported) % imported,

@@ -1,12 +1,10 @@
 import json
 import re
 import struct
-
 from datetime import timedelta
 
 import opml
 import structlog
-
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -22,7 +20,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_xml.parsers import XMLParser
-from six.moves.urllib import parse as urlparse
+from urllib import parse as urlparse
 
 from .authentication import GoogleLoginAuthentication
 from .exceptions import BadToken, PermissionDenied
@@ -40,7 +38,7 @@ from ..utils import is_email
 
 logger = structlog.get_logger(__name__)
 
-MISSING_SLASH_RE = re.compile("^(https?:\/)[^\/]")
+MISSING_SLASH_RE = re.compile(r"^(https?:\/)[^\/]")
 
 
 def list_attr(data, key):
@@ -932,7 +930,7 @@ class StreamContents(ReaderView):
                                                       AtomHifiRenderer]
 
     def get(self, request, *args, **kwargs):
-        content_id = kwargs['content_id']
+        content_id = kwargs.get('content_id')
         if content_id is None:
             content_id = 'user/-/state/com.google/reading-list'
         base = {

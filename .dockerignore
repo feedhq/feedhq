@@ -1,0 +1,15 @@
+.git
+.venv
+toolchain/
+__pycache__
+*.pyc
+cells/
+certs/
+envdir/
+js/
+scss/
+vendor/
+node_modules/
+tests/
+feedhq/static/
+feedhq/media/

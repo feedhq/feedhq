@@ -1,8 +1,11 @@
 import os
+from urllib import parse as urlparse
 
 import dj_database_url
-from django.core.urlresolvers import reverse_lazy
-from six.moves.urllib import parse as urlparse
+import django.forms
+from django.urls import reverse_lazy
+
+import feedhq.compat  # noqa: F401 -- third-party API shims, import early
 
 BASE_DIR = os.path.dirname(__file__)
 
@@ -29,16 +32,21 @@ ES_ALIAS_TEMPLATE = os.environ.get('ES_ALIAS_TEMPLATE', 'feedhq-{0}')
 ES_SHARDS = int(os.environ.get('ES_SHARDS', 5))
 # Replicas can be changed at any time.
 ES_REPLICAS = int(os.environ.get('ES_REPLICAS', 1))
+# Cells are the entry store, one gRPC endpoint per volume. Users are
+# assigned to cells by id modulo the number of cells.
+CELLS = os.environ.get('CELLS', '127.0.0.1:50051').split()
 
 TIME_ZONE = 'UTC'
 
 LANGUAGE_CODE = 'en-us'
 
 USE_I18N = True
-USE_L10N = True
 USE_TZ = True
 
 SITE_ID = 1
+
+# Keep existing schema; suppress models.W042.
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
 MEDIA_ROOT = os.environ.get('MEDIA_ROOT', os.path.join(BASE_DIR, 'media'))
 MEDIA_URL = os.environ.get('MEDIA_URL', '/media/')
@@ -128,7 +136,12 @@ AUTH_USER_MODEL = 'profiles.User'
 
 TEMPLATES = [{
     'BACKEND': 'django.template.backends.django.DjangoTemplates',
-    'DIRS': [os.path.join(BASE_DIR, 'templates')],
+    'DIRS': [
+        os.path.join(BASE_DIR, 'templates'),
+        # Django's built-in form widget templates, so widgets render through
+        # the app's engine (e.g. the {% widget %} tag in field.html).
+        os.path.join(os.path.dirname(django.forms.__file__), 'templates'),
+    ],
     'OPTIONS': {
         'loaders': (
             'django.template.loaders.filesystem.Loader',
@@ -206,18 +219,13 @@ def parse_redis_url():
 REDIS, RQ_EAGER = parse_redis_url()
 # django-rq-dashboard needs an RQ setting
 RQ = REDIS
-location = REDIS.get('unix_socket_path', '{host}:{port}'.format(**REDIS))
 
 CACHES = {
     'default': {
-        'BACKEND': 'redis_cache.RedisCache',
-        'LOCATION': location,
-        'OPTIONS': {
-            'DB': REDIS['db'],
-            'PASSWORD': REDIS['password'],
-            'PARSER_CLASS': 'redis.connection.HiredisParser',
-            'PICKLE_VERSION': int(os.environ.get('CACHE_PICKLE_PROTOCOL', -1)),
-        },
+        'BACKEND': 'django_redis.cache.RedisCache',
+        # The query string (e.g. the RQ "eager" flag) is not a redis-py
+        # option — it must not reach the connection.
+        'LOCATION': os.environ['REDIS_URL'].split('?', 1)[0],
     },
 }
 
@@ -245,7 +253,6 @@ INSTALLED_APPS = (
     'django.contrib.messages',
 
     'django_push.subscriber',
-    'floppyforms',
     'sekizai',
     'django_rq_dashboard',
 
@@ -258,9 +265,8 @@ INSTALLED_APPS = (
 )
 
 if 'SENTRY_DSN' in os.environ:
-    INSTALLED_APPS += (
-        'raven.contrib.django',
-    )
+    import sentry_sdk
+    sentry_sdk.init(dsn=os.environ['SENTRY_DSN'])
 
 LOCALE_PATHS = (
     os.path.join(BASE_DIR, 'locale'),

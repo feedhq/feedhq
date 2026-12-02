@@ -3,8 +3,8 @@ import json
 from datetime import timedelta
 from unittest.mock import call, patch
 
-import feedparser
-from django.core.urlresolvers import reverse
+import feedparser.http
+from django.urls import reverse
 from django.utils import timezone
 from django_push.subscriber.signals import updated
 from feedhq import es
@@ -88,13 +88,13 @@ class WebBaseTests(WebTest):
 
         form = response.forms['category']
         response = form.submit()
-        self.assertFormError(response, 'form', 'name',
+        self.assertFormError(response.context['form'], 'name',
                              ['This field is required.'])
 
         form['name'] = 'New Name' * 50
         form['color'] = 'red'
         response = form.submit()
-        self.assertFormError(response, 'form', 'name',
+        self.assertFormError(response.context['form'], 'name',
                              'This name is too long. Please shorten it to 50 '
                              'characters or less.')
         form['name'] = 'New Name'
@@ -103,7 +103,7 @@ class WebBaseTests(WebTest):
 
         # Re-submitting the same name fails
         response = form.submit()
-        self.assertFormError(response, 'form', 'name',
+        self.assertFormError(response.context['form'], 'name',
                              ['A category with this name already exists.'])
 
         # Adding a category with a name generating the same slug.
@@ -188,25 +188,25 @@ class WebBaseTests(WebTest):
         form = response.forms['feed']
         form['name'] = 'Lulz'
         response = form.submit()  # there is no URL
-        self.assertFormError(response, 'form', 'url',
+        self.assertFormError(response.context['form'], 'url',
                              ['This field is required.'])
 
         form['name'] = 'Bobby'
         form['url'] = 'http://example.com/feed.xml'
         form['category'] = category.pk
         response = form.submit()
-        self.assertFormError(response, 'form', 'url', [
+        self.assertFormError(response.context['form'], 'url', [
             "Invalid response code from URL: HTTP 304.",
         ])
         get.return_value = responses(200, 'categories.opml')
         response = form.submit()
-        self.assertFormError(response, 'form', 'url', [
+        self.assertFormError(response.context['form'], 'url', [
             "This URL doesn't seem to be a valid feed.",
         ])
 
         get.return_value = responses(200, 'bruno.im.png')
         response = form.submit()
-        self.assertFormError(response, 'form', 'url', [
+        self.assertFormError(response.context['form'], 'url', [
             "This URL doesn't seem to be a valid feed.",
         ])
 
@@ -214,7 +214,7 @@ class WebBaseTests(WebTest):
         redis = get_redis_connection()
         redis.set(cache_key, user.pk)
         response = form.submit()
-        self.assertFormError(response, 'form', 'url', [
+        self.assertFormError(response.context['form'], 'url', [
             "This action can only be done one at a time.",
         ])
         redis.delete(cache_key)
@@ -226,7 +226,7 @@ class WebBaseTests(WebTest):
 
         response = form.submit()
         self.assertFormError(
-            response, 'form', 'url',
+            response.context['form'], 'url',
             ["It seems you're already subscribed to this feed."])
 
         # Provide initial params via ?feed=foo&name=bar
@@ -238,7 +238,7 @@ class WebBaseTests(WebTest):
         get.side_effect = ValueError
         user.feeds.all().delete()
         response = form.submit()
-        self.assertFormError(response, 'form', 'url',
+        self.assertFormError(response.context['form'], 'url',
                              ['Error fetching the feed.'])
 
     def test_feed_url_validation(self):
@@ -254,7 +254,7 @@ class WebBaseTests(WebTest):
 
         response = form.submit()
         self.assertFormError(
-            response, 'form', 'url',
+            response.context['form'], 'url',
             "Invalid URL scheme: 'ftp'. Only HTTP and HTTPS are supported.",
         )
 
@@ -265,7 +265,7 @@ class WebBaseTests(WebTest):
                             'foobar']:
             form['url'] = invalid_url
             response = form.submit()
-            self.assertFormError(response, 'form', 'url', "Enter a valid URL.")
+            self.assertFormError(response.context['form'], 'url', "Enter a valid URL.")
 
     @patch('requests.head')
     @patch('requests.get')
@@ -281,12 +281,12 @@ class WebBaseTests(WebTest):
         response = form.submit().follow()
         self.assertEqual(get.call_args_list, [
             call(u'http://example.com/test',
-                 headers={'Accept': feedparser.ACCEPT_HEADER,
+                 headers={'Accept': feedparser.http.ACCEPT_HEADER,
                           'User-Agent': USER_AGENT % 'checking feed'},
                  timeout=10,
                  auth=(u'user', u'password')),
             call(u'http://example.com/test',
-                 headers={'Accept': feedparser.ACCEPT_HEADER,
+                 headers={'Accept': feedparser.http.ACCEPT_HEADER,
                           'User-Agent': USER_AGENT % '1 subscriber'},
                  timeout=10,
                  auth=(u'user', u'password')),
@@ -547,14 +547,14 @@ class WebBaseTests(WebTest):
         # Import an invalid thing
         form['file'] = 'invalid', b"foobar"
         response = form.submit()
-        self.assertFormError(response, 'form', 'file', [
+        self.assertFormError(response.context['form'], 'file', [
             "This file doesn't seem to be a valid OPML file."
         ])
 
         # Empty file
         form['file'] = 'name', b""
         response = form.submit()
-        self.assertFormError(response, 'form', 'file', [
+        self.assertFormError(response.context['form'], 'file', [
             "The submitted file is empty."
         ])
 
@@ -738,7 +738,7 @@ class WebBaseTests(WebTest):
         get.assert_called_once_with(
             feed.url,
             headers={'User-Agent': USER_AGENT % '1 subscriber',
-                     'Accept': feedparser.ACCEPT_HEADER},
+                     'Accept': feedparser.http.ACCEPT_HEADER},
             timeout=10, auth=None)
 
         entry_pk = es.manager.user(user).fetch()['hits'][0].pk
@@ -776,7 +776,7 @@ class WebBaseTests(WebTest):
         get.assert_called_with(
             feed.url,
             headers={'User-Agent': USER_AGENT % '1 subscriber',
-                     'Accept': feedparser.ACCEPT_HEADER},
+                     'Accept': feedparser.http.ACCEPT_HEADER},
             timeout=10, auth=None)
 
         entry_pk = es.manager.user(user).fetch()['hits'][0].pk
@@ -808,7 +808,7 @@ class WebBaseTests(WebTest):
         feed = FeedFactory.create(url=url, category__user=user, user=user)
         get.assert_called_with(
             url, headers={'User-Agent': USER_AGENT % '1 subscriber',
-                          'Accept': feedparser.ACCEPT_HEADER},
+                          'Accept': feedparser.http.ACCEPT_HEADER},
             timeout=10, auth=None)
 
         self.assertEqual(feed.entries.count(), 0)
@@ -947,6 +947,28 @@ class WebBaseTests(WebTest):
         ))
         self.assertTrue(('src="http://standblog.org/dotclear2/themes/'
                          'default/smilies/smile.png"') in e.content)
+
+    @patch('requests.head')
+    @patch('requests.get')
+    def test_relative_atom_links(self, get, head):
+        head.side_effect = resolve_url
+        get.return_value = responses(200, path='aphyr-rel-links.atom')
+
+        user = UserFactory.create(ttl=99999)
+        FeedFactory.create(category__user=user, user=user,
+                           url='https://aphyr.com/')
+        entries = es.manager.user(user).fetch(annotate=user)['hits']
+        self.assertEqual(len(entries), 12)
+        for entry in entries:
+            self.assertTrue(entry.guid.startswith('https://aphyr.com/'))
+            self.assertTrue(entry.link.startswith('https://aphyr.com/'))
+            self.assertNotIn('href="/', entry.content)
+            self.assertNotIn('src="/', entry.content)
+        [entry] = [e for e in entries if e.title == 'Site Redesign']
+        self.assertEqual(
+            entry.guid, 'https://aphyr.com/posts/356-site-redesign')
+        self.assertEqual(
+            entry.link, 'https://aphyr.com/posts/356-site-redesign')
 
     @patch('requests.get')
     def test_empty_subtitle(self, get):

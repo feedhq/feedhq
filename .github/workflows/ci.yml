@@ -1,0 +1,146 @@
+name: CI
+
+on:
+  push:
+    branches: ["*"]
+    tags: ["*"]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: cells/go.mod
+      - name: Vet
+        working-directory: cells
+        run: go vet ./...
+      - name: Test
+        working-directory: cells
+        run: go test ./...
+
+  python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: feedhq
+          POSTGRES_PASSWORD: pw
+          POSTGRES_DB: feedhq
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U feedhq -d feedhq"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: cells/go.mod
+      - name: Build cell
+        working-directory: cells
+        run: CGO_ENABLED=1 go build -tags sqlite_fts5 -o cell .
+      - name: Start cell
+        run: |
+          cells/cell --listen 127.0.0.1:50051 --data "$RUNNER_TEMP/cell-data" --node-id 0 &
+          for i in $(seq 1 30); do
+            (echo > /dev/tcp/127.0.0.1/50051) 2>/dev/null && break
+            sleep 1
+          done
+          # The volume must open and be countable
+          cells/cell --data "$RUNNER_TEMP/cell-data" --check
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          python-version: "3.13"
+      - name: Run test suite
+        # manage.py loads tests/envdir itself; its addresses match the
+        # services above. uv run syncs from uv.lock first.
+        run: uv run manage.py test --noinput tests
+
+  publish:
+    needs: [go, python]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Compute image tags
+        id: tags
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            TAG=latest
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "feedhq=ghcr.io/brutasse/feedhq:${TAG},ghcr.io/brutasse/feedhq:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "cell=ghcr.io/brutasse/feedhq-cell:${TAG},ghcr.io/brutasse/feedhq-cell:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+      - name: Build and push feedhq
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.tags.outputs.feedhq }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build and push feedhq-cell
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: ./cells
+          push: true
+          tags: ${{ steps.tags.outputs.cell }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke-test feedhq image
+        run: |
+          docker run --rm \
+            -e DJANGO_SETTINGS_MODULE=feedhq.settings \
+            -e SECRET_KEY=smoke \
+            -e ALLOWED_HOSTS=localhost \
+            -e FROM_EMAIL=smoke@example.com \
+            -e REDIS_URL=redis://127.0.0.1:6379/0 \
+            -e DATABASE_URL=postgres://feedhq:pw@127.0.0.1:5432/feedhq \
+            "ghcr.io/brutasse/feedhq:${{ steps.tags.outputs.tag }}" \
+            python manage.py check
+      - name: Smoke-test feedhq gunicorn config
+        run: |
+          docker run --rm \
+            -e DJANGO_SETTINGS_MODULE=feedhq.settings \
+            -e SECRET_KEY=smoke \
+            -e ALLOWED_HOSTS=localhost \
+            -e FROM_EMAIL=smoke@example.com \
+            -e REDIS_URL=redis://127.0.0.1:6379/0 \
+            -e DATABASE_URL=postgres://feedhq:pw@127.0.0.1:5432/feedhq \
+            "ghcr.io/brutasse/feedhq:${{ steps.tags.outputs.tag }}" \
+            gunicorn --check-config feedhq.wsgi:application
+      - name: Smoke-test feedhq-cell image
+        run: |
+          docker run --rm -v smoke-data:/data \
+            "ghcr.io/brutasse/feedhq-cell:${{ steps.tags.outputs.tag }}" \
+            --data /data --check

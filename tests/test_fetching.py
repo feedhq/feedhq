@@ -14,7 +14,7 @@ from requests import RequestException
 from requests.packages.urllib3.exceptions import (DecodeError,
                                                   LocationParseError)
 from rq.timeouts import JobTimeoutException
-from six.moves.http_client import IncompleteRead
+from http.client import IncompleteRead
 
 from . import patch_job, resolve_url, TestCase
 from .factories import FeedFactory, UserFactory
@@ -77,7 +77,7 @@ class UpdateTests(TestCase):
         get.assert_called_with(
             feed.url,
             headers={'User-Agent': USER_AGENT % '1 subscriber',
-                     'Accept': feedparser.ACCEPT_HEADER},
+                     'Accept': feedparser.http.ACCEPT_HEADER},
             timeout=10, auth=None)
 
         get.return_value = responses(200, 'sw-all.xml',
@@ -86,7 +86,7 @@ class UpdateTests(TestCase):
         get.assert_called_with(
             feed.url,
             headers={'User-Agent': USER_AGENT % '1 subscriber',
-                     'Accept': feedparser.ACCEPT_HEADER},
+                     'Accept': feedparser.http.ACCEPT_HEADER},
             timeout=10, auth=None)
 
     @patch('requests.head')
@@ -111,7 +111,7 @@ class UpdateTests(TestCase):
         get.assert_called_with(
             feed.url, timeout=10, auth=None,
             headers={'User-Agent': USER_AGENT % '1 subscriber',
-                     'Accept': feedparser.ACCEPT_HEADER},
+                     'Accept': feedparser.http.ACCEPT_HEADER},
         )
         feed = Feed.objects.get(pk=feed.id)
         self.assertNotEqual(feed.url, 'atom10.xml')
@@ -139,7 +139,8 @@ class UpdateTests(TestCase):
         FeedFactory.create(name='Content', url='http://atom10.xml', user=user)
         [entry] = es.manager.user(user).fetch(annotate=user)['hits']
         self.assertEqual(entry.sanitized_content(),
-                         "<div>Watch out for <span> nasty tricks</span></div>")
+                         '<div>Watch out for <span style="">'
+                         ' nasty tricks</span></div>')
 
         self.assertEqual(entry.author, 'Mark Pilgrim (mark@example.org)')
 
@@ -263,7 +264,7 @@ class UpdateTests(TestCase):
             feed.url,
             headers={
                 'User-Agent': USER_AGENT % '2 subscribers',
-                'Accept': feedparser.ACCEPT_HEADER,
+                'Accept': feedparser.http.ACCEPT_HEADER,
                 'If-None-Match': b'etag',
                 'If-Modified-Since': b'1234',
                 'A-IM': b'feed',

@@ -1,7 +1,7 @@
 import json
 import math
 
-from django.conf.urls import url
+from django.urls import re_path
 from django.contrib.admin import widgets
 from django.http import HttpResponse
 from rache import scheduled_jobs
@@ -56,7 +56,7 @@ class UniqueFeedAdmin(ModelAdmin):
 
     def get_urls(self):
         return [
-            url(r'^graph/$', self.admin_site.admin_view(self.graph_data),
+            re_path(r'^graph/$', self.admin_site.admin_view(self.graph_data),
                 name='graph-data'),
         ] + super().get_urls()
 

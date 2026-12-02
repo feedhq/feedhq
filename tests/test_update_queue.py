@@ -2,7 +2,7 @@ import time
 from datetime import timedelta
 from unittest.mock import patch
 
-import feedparser
+import feedparser.http
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TransactionTestCase
@@ -15,7 +15,7 @@ from feedhq.feeds.utils import USER_AGENT
 from feedhq.profiles.models import User
 from feedhq.utils import get_redis_connection
 from rache import delete_job, pending_jobs
-from rq.utils import utcformat, utcnow
+from rq.utils import utcformat, now
 
 from . import data_file, patch_job, resolve_url, responses, TestCase
 from .factories import FeedFactory, UserFactory
@@ -129,7 +129,7 @@ class UpdateTests(TestCase):
         self.assertEqual(UniqueFeed.objects.count(), 1)
         get.assert_called_with(
             'http://example.com/test',
-            headers={'Accept': feedparser.ACCEPT_HEADER,
+            headers={'Accept': feedparser.http.ACCEPT_HEADER,
                      'User-Agent': USER_AGENT % '1 subscriber'},
             timeout=10, auth=None)
 
@@ -216,7 +216,7 @@ class UpdateTests(TestCase):
             [UniqueFeed.objects.entry_data(
                 entry, parsed) for entry in parsed.entries]
         ))
-        with self.assertNumQueries(30 + 1):  # insert
+        with self.assertNumQueries(1):
             store_entries(feed.url, data)
 
         count = es.counts(
@@ -242,7 +242,7 @@ class UpdateTests(TestCase):
                 entry, parsed) for entry in parsed.entries]
         ))
 
-        with self.assertNumQueries(1 + len(data)):
+        with self.assertNumQueries(1):
             store_entries(feed.url, data)
 
         count = es.counts(
@@ -269,7 +269,7 @@ class UpdateTests(TestCase):
                 entry, parsed) for entry in parsed.entries]
         ))
 
-        with self.assertNumQueries(7):
+        with self.assertNumQueries(1):
             store_entries(feed.url, data)
 
         count = es.counts(
@@ -290,7 +290,7 @@ class UpdateTests(TestCase):
                 entry, parsed) for entry in parsed.entries]
         ))
         feed = FeedFactory.create(user__ttl=99999)
-        with self.assertNumQueries(2):
+        with self.assertNumQueries(1):
             store_entries(feed.url, data)
 
         [entry] = es.manager.user(feed.user).fetch(annotate=feed.user)['hits']
@@ -305,7 +305,7 @@ class UpdateTests(TestCase):
                 entry, parsed) for entry in parsed.entries]  # noqa
         ))
         feed = FeedFactory.create(user__ttl=99999)
-        with self.assertNumQueries(2):
+        with self.assertNumQueries(1):
             store_entries(feed.url, data)
         [entry] = es.manager.user(feed.user).fetch()['hits']
         self.assertTrue(entry.guid)
@@ -357,9 +357,9 @@ class UpdateTests(TestCase):
         r = get_redis_connection()
         self.assertEqual(len(r.keys('rq:job:*')), 0)
         r.hmset('rq:job:abc', {'bar': 'baz'})
-        r.hmset('rq:job:def', {'created_at': utcformat(utcnow())})
+        r.hmset('rq:job:def', {'created_at': utcformat(now())})
         r.hmset('rq:job:123', {
-            'created_at': utcformat(utcnow() - timedelta(days=10))})
+            'created_at': utcformat(now() - timedelta(days=10))})
         self.assertEqual(len(r.keys('rq:job:*')), 3)
         call_command('clean_rq')
         self.assertEqual(len(r.keys('rq:job:*')), 2)

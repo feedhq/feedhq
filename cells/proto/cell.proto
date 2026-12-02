@@ -1,0 +1,197 @@
+syntax = "proto3";
+
+package cell;
+
+import "google/protobuf/struct.proto";
+
+// Cell is a per-user entry store. A deployment runs one or more cell
+// instances, each with its own volume (SQLite file). Users are mapped to
+// cells by stable hash of user id. A cell dying is acceptable: no
+// replication between cells.
+
+service Cell {
+  // Health reports liveness and volume statistics.
+  rpc Health(HealthRequest) returns (HealthResponse);
+  // Store inserts entries, streamed one at a time (a single entry may be
+  // larger than a conventional unary request, and migrations stream whole
+  // user histories). Entries with id == 0 get a freshly minted flake id;
+  // entries with id != 0 keep their (legacy) id. All entries of one
+  // request must belong to the same user.
+  rpc Store(stream Entry) returns (StoreResponse);
+  // Get fetches a single entry.
+  rpc Get(GetRequest) returns (GetResponse);
+  // MGet fetches several entries.
+  rpc MGet(MGetRequest) returns (MGetResponse);
+  // Search runs a query over the user's entries. filter, query and aggs
+  // carry a subset of the Elasticsearch 1.x DSL (see dsl.go).
+  rpc Search(SearchRequest) returns (SearchResponse);
+  // BulkUpdate applies partial doc updates. Per-id status is returned.
+  rpc BulkUpdate(BulkUpdateRequest) returns (BulkUpdateResponse);
+  // Delete removes a single entry.
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  // DeleteByQuery removes every entry matching filter.
+  rpc DeleteByQuery(DeleteByQueryRequest) returns (DeleteByQueryResponse);
+  // Count counts entries matching filter.
+  rpc Count(CountRequest) returns (CountResponse);
+  // Reset drops and recreates the volume schema.
+  rpc Reset(ResetRequest) returns (ResetResponse);
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  bool ok = 1;
+  int64 entries = 2;
+}
+
+// Entry is a stored feed item. timestamp is unix milliseconds.
+// user is the owning user; the cell only serves entries of the user
+// named in the request. category is absent when the item has no
+// category key in its source, 0 for an explicit null.
+message Entry {
+  int64 id = 1;
+  int32 user = 2;
+  int32 feed = 3;
+  optional int32 category = 4;
+  string guid = 5;
+  string raw_title = 6;
+  string title = 7;
+  string link = 8;
+  string author = 9;
+  string content = 10;
+  int64 timestamp = 11;
+  bool read = 12;
+  bool starred = 13;
+  bool broadcast = 14;
+  string read_later_url = 15;
+  repeated string tags = 16;
+}
+
+message StoreResponse {
+  // Minted (or kept) ids, in request order.
+  repeated int64 ids = 1;
+}
+
+message GetRequest {
+  int32 user = 1;
+  int64 id = 2;
+}
+
+message GetResponse {
+  bool found = 1;
+  Entry entry = 2;
+}
+
+message MGetRequest {
+  int32 user = 1;
+  repeated int64 ids = 2;
+}
+
+message MGetResult {
+  bool found = 1;
+  int64 id = 2;
+  Entry entry = 3;
+}
+
+message MGetResponse {
+  repeated MGetResult results = 1;
+}
+
+// SearchRequest. filter/query/aggs are ES-DSL subsets carried as Struct:
+//   filter: match_all | term | range | and | or | not
+//   query:  match {_all: string}
+//   aggs:   {name: {filter: clause, aggs: ...} | {terms: {field, size}}
+//           | {global: {}, aggs: ...}}
+message SearchRequest {
+  int32 user = 1;
+  google.protobuf.Struct filter = 2;
+  google.protobuf.Struct query = 3;
+  google.protobuf.Struct aggs = 4;
+  // Sort criteria, "field:asc" or "field:desc".
+  repeated string sort = 5;
+  int32 start = 6;
+  int32 size = 7;
+  repeated string source_exclude = 8;
+  repeated string source_include = 9;
+}
+
+message SearchResponse {
+  int64 total = 1;
+  repeated Entry entries = 2;
+  // ES-shaped: top-level named aggregations.
+  map<string, Aggregation> aggregations = 3;
+}
+
+// Aggregation is a named aggregation result, ES-shaped. doc_count is
+// only meaningful (and only reported) for filter/global aggregations;
+// terms aggregations carry buckets instead.
+message Aggregation {
+  int64 doc_count = 1;
+  bool has_doc_count = 2;
+  repeated Bucket buckets = 3;
+  map<string, Aggregation> sub_aggs = 4;
+}
+
+// Bucket is a terms-aggregation bucket. The key is an integer for
+// numeric fields and a string otherwise.
+message Bucket {
+  oneof key {
+    int64 int_key = 1;
+    string str_key = 2;
+  }
+  int64 doc_count = 3;
+  // Sub-aggregations scoped to this bucket.
+  map<string, Aggregation> sub_aggs = 4;
+}
+
+message BulkUpdateOp {
+  int64 id = 1;
+  // Partial doc: only the fields present are updated.
+  google.protobuf.Struct doc = 2;
+}
+
+message BulkUpdateRequest {
+  int32 user = 1;
+  repeated BulkUpdateOp ops = 2;
+}
+
+// ES-shaped per-op status: 200 ok, 404 entry not found.
+message BulkUpdateStatus {
+  int64 id = 1;
+  int32 status = 2;
+}
+
+message BulkUpdateResponse {
+  repeated BulkUpdateStatus statuses = 1;
+}
+
+message DeleteRequest {
+  int32 user = 1;
+  int64 id = 2;
+}
+
+message DeleteResponse {
+  bool deleted = 1;
+}
+
+message DeleteByQueryRequest {
+  int32 user = 1;
+  google.protobuf.Struct filter = 2;
+}
+
+message DeleteByQueryResponse {
+  int64 deleted = 1;
+}
+
+message CountRequest {
+  int32 user = 1;
+  google.protobuf.Struct filter = 2;
+}
+
+message CountResponse {
+  int64 count = 1;
+}
+
+message ResetRequest {}
+
+message ResetResponse {}

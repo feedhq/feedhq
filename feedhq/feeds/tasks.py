@@ -107,7 +107,10 @@ def store_entries(feed_url, entries):
     date_generated = any([e.pop('date_generated') for e in entries])
     if not date_generated:
         earliest = min([entry['date'] for entry in entries])
-        limit = earliest - timedelta(days=1)
+        try:
+            limit = earliest - timedelta(days=1)
+        except OverflowError:
+            limit = earliest
         es_query.append({'range': {'timestamp': {'gt': limit}}})
 
     filter_by_title = len(guids) == 1 and len(entries) > 1
@@ -213,8 +216,6 @@ def store_entries(feed_url, entries):
             data = Entry(**entry).serialize()
             data['category'] = feed['category_id']
             data['feed'] = feed['pk']
-            data['_id'] = es.next_id()
-            data['id'] = data['_id']
             data['_type'] = 'entries'
             data['user'] = feed['user_id']
             data['_index'] = settings.ES_INDEX

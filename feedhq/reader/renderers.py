@@ -1,7 +1,6 @@
 import datetime
 from io import StringIO
 
-import six
 from django.utils.xmlutils import SimplerXMLGenerator
 from rest_framework.renderers import BaseRenderer
 from rest_framework_xml.renderers import XMLRenderer
@@ -53,7 +52,7 @@ class GoogleReaderXMLRenderer(BaseXMLRenderer):
         if isinstance(data, dict) and data:
             xml.startElement("object", {})
             for key, value in data.items():
-                if isinstance(value, six.string_types) and value.isdigit():
+                if isinstance(value, str) and value.isdigit():
                     value = int(value)
                 if isinstance(value, (list, tuple)):
                     xml.startElement("list", {'name': key})
@@ -64,7 +63,7 @@ class GoogleReaderXMLRenderer(BaseXMLRenderer):
                     xml.startElement("number", {'name': key})
                     xml.characters(str(value))
                     xml.endElement("number")
-                elif isinstance(value, six.string_types):
+                elif isinstance(value, str):
                     xml.startElement("string", {'name': key})
                     xml.characters(value)
                     xml.endElement("string")
@@ -75,7 +74,7 @@ class GoogleReaderXMLRenderer(BaseXMLRenderer):
             xml.endElement("object")
         elif data == {}:
             pass
-        elif isinstance(data, six.string_types):
+        elif isinstance(data, str):
             xml.startElement("string", {})
             xml.characters(data)
             xml.endElement("string")

@@ -1,4 +1,4 @@
-{% load i18n feeds_tags staticfiles %}
+{% load i18n feeds_tags static %}
 {# This is the span we need to figure out if there is a next page. #}
 <span class="entries-include"{% if entries.has_next %} data-next="{{ base_url }}{{ entries.next_page_number }}/"{% endif %}>
 	{% for entry in entries.object_list %}
