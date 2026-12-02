@@ -20,16 +20,22 @@ COPY pyproject.toml uv.lock feedhq/ ./
 RUN uv sync --locked --no-group dev
 
 COPY . .
-COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# Run as an unprivileged user; MEDIA_ROOT and STATIC_ROOT are mounted as
-# volumes at runtime, create them so the volumes inherit the ownership.
+# collectstatic needs the mandatory settings; the inline values satisfy
+# the build and the container environment overrides them at runtime.
+RUN SECRET_KEY=build \
+    ALLOWED_HOSTS=build \
+    FROM_EMAIL=build@example.com \
+    REDIS_URL=redis://localhost:6379/0 \
+    DJANGO_SETTINGS_MODULE=feedhq.settings \
+    python manage.py collectstatic --noinput
+
+# Run as an unprivileged user; MEDIA_ROOT is mounted as a volume at
+# runtime, create it so the volume inherits the ownership.
 RUN useradd -m feedhq \
-    && mkdir -p media static \
-    && chown -R feedhq:feedhq /app \
-    && chmod +x /usr/local/bin/entrypoint.sh
+    && mkdir -p media \
+    && chown -R feedhq:feedhq /app
 USER feedhq
 
 EXPOSE 8000
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
-CMD ["web"]
+CMD ["gunicorn", "feedhq.wsgi:application"]

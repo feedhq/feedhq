@@ -128,6 +128,17 @@ jobs:
             -e DATABASE_URL=postgres://feedhq:pw@127.0.0.1:5432/feedhq \
             "ghcr.io/brutasse/feedhq:${{ steps.tags.outputs.tag }}" \
             python manage.py check
+      - name: Smoke-test feedhq gunicorn config
+        run: |
+          docker run --rm \
+            -e DJANGO_SETTINGS_MODULE=feedhq.settings \
+            -e SECRET_KEY=smoke \
+            -e ALLOWED_HOSTS=localhost \
+            -e FROM_EMAIL=smoke@example.com \
+            -e REDIS_URL=redis://127.0.0.1:6379/0 \
+            -e DATABASE_URL=postgres://feedhq:pw@127.0.0.1:5432/feedhq \
+            "ghcr.io/brutasse/feedhq:${{ steps.tags.outputs.tag }}" \
+            gunicorn --check-config feedhq.wsgi:application
       - name: Smoke-test feedhq-cell image
         run: |
           docker run --rm -v smoke-data:/data \
